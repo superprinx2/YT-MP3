@@ -283,7 +283,9 @@ class DjFragment : Fragment() {
         top.addView(mid, lp(0, WRAP, 1f))
         top.addView(c.icon(R.drawable.ic_more_h, 44, Color.WHITE, 9).apply { setOnClickListener { it.haptic(); showQueue() } })
         col.addView(top, lp(MATCH, WRAP).apply { topMargin = c.dp(6) })
-        col.addView(View(c), lp(1, 0, 1f))
+        // "Lo que viene", translúcido sobre el fondo: tocar = suena ya; mantener = suena después
+        upBox = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.BOTTOM }
+        col.addView(upBox, lp(MATCH, 0, 1f).apply { topMargin = c.dp(10); bottomMargin = c.dp(10) })
         // nombre y datos: más chicos, algo transparentes y cerca del disco
         title = c.text("", 20f, 0xDDFFFFFF.toInt(), 2, 2)
         artist = c.text("", 12f, 0xB8FFFFFF.toInt())
@@ -468,12 +470,52 @@ class DjFragment : Fragment() {
     }
 
     private var lastId = -1L
+    private var upIds = emptyList<Long>()
+    private lateinit var upBox: LinearLayout
+
+    /** Lista translúcida de las próximas canciones (el DJ la rellena siempre: nunca se acaba). */
+    private fun renderUpcoming(up: List<Track>) {
+        val ids = up.map { it.id }
+        if (ids == upIds || !::upBox.isInitialized) return
+        upIds = ids
+        val c = context ?: return
+        upBox.removeAllViews()
+        if (up.isEmpty()) return
+        upBox.addView(c.text("A CONTINUACIÓN · toca para que suene ya · mantén para que siga", 10f, 0x99FFFFFF.toInt(), 2).apply {
+            letterSpacing = 0.06f; setPadding(c.dp(4), 0, 0, c.dp(6)); setShadowLayer(6f, 0f, 1f, 0xCC000000.toInt())
+        })
+        up.take(6).forEachIndexed { i, t ->
+            val row = LinearLayout(c).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(c.dp(10), c.dp(7), c.dp(10), c.dp(7))
+                background = roundRect(if (i == 0) 0x8C000000.toInt() else 0x66000000, c.dp(10).toFloat())
+                alpha = if (i == 0) 1f else 0.88f
+                isClickable = true
+                setOnClickListener { v -> v.haptic(true); vinyl.kick(); PlayerHub.service?.djPlayNow(t.id) }
+                setOnLongClickListener { v ->
+                    v.haptic(); PlayerHub.service?.djPlayNext(t.id)
+                    android.widget.Toast.makeText(c, "Sigue: ${t.title}", android.widget.Toast.LENGTH_SHORT).show(); true
+                }
+            }
+            row.addView(c.text(if (i == 0) "▶" else "${i + 1}", 12f, 0xCCFFFFFF.toInt(), 2).apply {
+                gravity = Gravity.CENTER; minWidth = c.dp(20)
+            })
+            val tx = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; setPadding(c.dp(10), 0, 0, 0) }
+            tx.addView(c.text(t.title, 13.5f, Color.WHITE, 1))
+            if (t.artist.isNotBlank()) tx.addView(c.text(t.artist, 11f, 0xAAFFFFFF.toInt()))
+            row.addView(tx, lp(0, WRAP, 1f))
+            for (k in 0 until tx.childCount) (tx.getChildAt(k) as? TextView)?.setShadowLayer(6f, 0f, 1f, 0xCC000000.toInt())
+            listOf(row).forEach { upBox.addView(it, lp(MATCH, WRAP).apply { topMargin = c.dp(4) }) }
+        }
+    }
+
     private fun render() {
         val s = PlayerHub.service ?: return
         val t = s.current() ?: return
+        renderUpcoming(s.djUpcoming)
         title.text = t.title
         artist.text = t.artist.ifEmpty { "" }
-        nextText.text = s.djUpcoming.firstOrNull()?.let { "Sigue: ${it.title}" } ?: ""
+        nextText.text = ""   // la lista de "a continuación" ya muestra la siguiente
         mixText.text = s.djMixLabel?.let { "🎚 $it" } ?: ""
         if (bg !is VizView) vinyl.ringTarget = mood?.color ?: BRAND_RED
         if (t.id != lastId) {

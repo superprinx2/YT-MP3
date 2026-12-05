@@ -211,3 +211,11 @@ DJ desde playlist y desde canción).
   búferes en onConfigure pero dejaba ringPos/echoPos viejos → índice fuera de rango. Ahora el formato se aplica en
   onFlush, las posiciones se reinician y cualquier error deja pasar el audio limpio.
 - Medidor de nivel (TeeAudioProcessor) envuelto en runCatching.
+
+## v2.20 (DJ: lista de lo que viene + verificación de 2.19)
+- Verificado el arreglo de 2.19: con canciones de 48/44,1/32/22 kHz y mono/estéreo alternadas, 2.18 da
+  ArrayIndexOutOfBoundsException (length=154350; index=480478) y 2.19 hace 14 cambios sin errores. Además 10 ciclos de
+  bloquear (20 s) y desbloquear con 5 cambios automáticos con crossfade: siempre sonando, 0 errores.
+- Modo DJ: lista translúcida "A continuación" (6 próximas, se rellena sola: el DJ nunca termina). Tocar = suena ya con
+  mezcla (`djPlayNow`); mantener = suena después de la actual (`djPlayNext`). La que ya estaba lista no se pierde
+  (`DjSession.choose(id, keep)`).

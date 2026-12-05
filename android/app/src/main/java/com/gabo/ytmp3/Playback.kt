@@ -865,6 +865,26 @@ class PlaybackService : MediaSessionService() {
     }
 
     /** Siguiente del DJ. [skip] = botón "Saltar" (o notificación/audífonos): mezcla rápida. */
+    /** DJ: hacer sonar ya [trackId] (elegido de la lista), con mezcla. */
+    fun djPlayNow(trackId: Long) {
+        val s = dj ?: return
+        s.choose(trackId, nextStep?.let { it.track.id to it.speed })
+        if (fading) completeFade()
+        nextStep = null; armed = false
+        djNext(true)
+        notifyUi()
+    }
+
+    /** DJ: que [trackId] sea la que siga (sin cortar la actual). */
+    fun djPlayNext(trackId: Long) {
+        val s = dj ?: return
+        if (fading) return
+        s.choose(trackId, nextStep?.let { it.track.id to it.speed })
+        nextStep = null; armed = false
+        planNext(false)
+        notifyUi()
+    }
+
     fun djNext(skip: Boolean) {
         val s = dj ?: return
         if (fading) completeFade()

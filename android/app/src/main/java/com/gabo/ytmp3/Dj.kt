@@ -226,6 +226,17 @@ class DjSession(ctx: Context, tracks: List<Track>, val mood: Mood?, private val 
         return t
     }
 
+    /** El usuario eligió [id] de "lo que viene": pasa al frente del plan (el plan se sigue rellenando solo). */
+    fun choose(id: Long, keep: Pair<Long, Float>? = null) {
+        if (byId[id] == null) return
+        val old = plan.firstOrNull { it.first == id }
+        if (old != null) plan.remove(old)
+        // la que ya estaba lista para sonar no se pierde: queda justo después de la elegida
+        if (keep != null && keep.first != id && plan.none { it.first == keep.first }) plan.addFirst(keep)
+        plan.addFirst(id to (old?.second ?: 1f))
+        while (plan.size > 8) plan.removeLast()
+    }
+
     /** Pasa a la siguiente del plan. Devuelve la canción y la velocidad a usar. */
     fun advance(): Pair<Track, Float> {
         if (plan.isEmpty()) refill()
