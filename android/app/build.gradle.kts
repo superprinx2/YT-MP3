@@ -19,8 +19,8 @@ android {
         applicationId = "com.gabo.ytmp3"
         minSdk = 26
         targetSdk = 34
-        versionCode = 28
-        versionName = "2.18"
+        versionCode = 29
+        versionName = "2.19"
     }
 
     signingConfigs {

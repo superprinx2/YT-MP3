@@ -31,10 +31,14 @@ object AudioData {
     private val re = FloatArray(512); private val im = FloatArray(512)
     private val window = FloatArray(512) { (0.5 - 0.5 * cos(2 * PI * it / 511)).toFloat() }
 
-    /** Se llama desde el hilo de audio con cada muestra (mono, -1..1). */
-    fun push(s: Float) {
+    /**
+     * Se llama desde el hilo de audio con cada muestra (mono, -1..1). En el crossfade suenan los DOS reproductores y
+     * llaman a la vez: sin el bloqueo, "pos" se pasaba de 512 y desde ahí cada canción fallaba al instante.
+     */
+    @Synchronized fun push(s: Float) {
+        if (pos !in 0 until 512) pos = 0
         ring[pos++] = s
-        if (pos == 512) { pos = 0; analyze() }
+        if (pos >= 512) { pos = 0; runCatching { analyze() } }
     }
 
     private fun analyze() {

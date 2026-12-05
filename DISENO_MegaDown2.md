@@ -202,3 +202,12 @@ DJ desde playlist y desde canción).
   volumen (LoudnessEnhancer/Equalizer, sospechosos en Huawei; quedan apagados en la sesión) → reproductor nuevo con la
   misma lista, canción y posición (`rebuild`). Solo si todo falla (9 errores en 90 s) se pausa, y el aviso muestra el
   código del error (errorCodeName) para diagnosticar.
+
+## v2.19 (causa real de ERROR_CODE_UNSPECIFIED en cadena)
+- AudioData.push (visualizador) lo llamaban los DOS reproductores a la vez durante el crossfade: sin bloqueo, `pos`
+  pasaba de 512 y quedaba fuera de rango para siempre → excepción en el hilo de audio → cada canción fallaba al instante
+  hasta cerrar la app. Ahora @Synchronized, con límite y sin poder detener el audio.
+- DjProcessor: al cambiar la frecuencia/canales entre canciones (48 kHz → 44,1 kHz, estéreo → mono) recreaba los
+  búferes en onConfigure pero dejaba ringPos/echoPos viejos → índice fuera de rango. Ahora el formato se aplica en
+  onFlush, las posiciones se reinician y cualquier error deja pasar el audio limpio.
+- Medidor de nivel (TeeAudioProcessor) envuelto en runCatching.

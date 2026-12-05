@@ -67,12 +67,31 @@ class DjProcessor : BaseAudioProcessor() {
     private val idle get() = low > 0.999f && mid > 0.999f && high > 0.999f && lpHz >= 19000f && hpHz < 1f &&
         dry > 0.999f && send <= 0f && tail <= 0 && loopMs <= 0f && !looping
 
+    private var pendRate = 0
+    private var pendCh = 0
+
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
-        rate = inputAudioFormat.sampleRate; ch = inputAudioFormat.channelCount.coerceIn(1, 8)
-        echo = FloatArray(rate * 2 * ch)
-        ring = FloatArray(rate * 7 * ch)
+        // El formato nuevo entra en vigor en onFlush (hasta entonces aún llega audio del formato anterior)
+        pendRate = inputAudioFormat.sampleRate.coerceAtLeast(8000); pendCh = inputAudioFormat.channelCount.coerceIn(1, 8)
         return inputAudioFormat
+    }
+
+    /** Búferes del tamaño del formato actual y todas las posiciones dentro de ellos. */
+    private fun applyFormat() {
+        if (pendRate > 0 && (pendRate != rate || pendCh != ch || ring.isEmpty())) {
+            rate = pendRate; ch = pendCh
+            echo = FloatArray(rate * 2 * ch)
+            ring = FloatArray(rate * 7 * ch)
+            cEqLRate = 0
+        }
+        ringPos = 0; echoPos = 0; loopIdx = 0; loopStart = 0; looping = false
+    }
+
+    private fun passThrough(inp: ByteBuffer, start: Int, n: Int) {
+        val out = replaceOutputBuffer(n)
+        val src = inp.duplicate(); src.position(start); src.limit(start + n)
+        out.put(src); out.flip(); inp.position(start + n)
     }
 
     private val k = 1.4142f
@@ -87,6 +106,18 @@ class DjProcessor : BaseAudioProcessor() {
     override fun queueInput(inputBuffer: ByteBuffer) {
         val n = inputBuffer.remaining()
         if (n == 0) return
+        val start0 = inputBuffer.position()
+        if (ring.isEmpty() || echo.isEmpty()) { passThrough(inputBuffer, start0, n); return }
+        if (ringPos !in ring.indices) ringPos = 0
+        if (echoPos !in echo.indices) echoPos = 0
+        try { process(inputBuffer, n) } catch (e: Throwable) {
+            // nunca detener la música por un efecto: se reinicia el procesador y el audio pasa limpio
+            applyFormat(); onFlushFilters()
+            passThrough(inputBuffer, start0, n)
+        }
+    }
+
+    private fun process(inputBuffer: ByteBuffer, n: Int) {
         val out = replaceOutputBuffer(n)
         val inp = inputBuffer.order(ByteOrder.LITTLE_ENDIAN)
         val frames = n / (2 * ch)
@@ -173,6 +204,11 @@ class DjProcessor : BaseAudioProcessor() {
     }
 
     override fun onFlush() {
+        applyFormat()
+        onFlushFilters()
+    }
+
+    private fun onFlushFilters() {
         listOf(loA, loB, reA, reB, miA, miB, hiA, hiB).forEach { it.clear() }
         lp1.fill(0f); lp2.fill(0f); hp1.fill(0f); hp2.fill(0f); echoHp.fill(0f)
         echo.fill(0f); tail = 0; looping = false

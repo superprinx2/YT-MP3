@@ -141,6 +141,9 @@ class PlaybackService : MediaSessionService() {
         override fun flush(sampleRateHz: Int, channelCount: Int, encoding: Int) { enc = encoding }
         override fun handleBuffer(buffer: ByteBuffer) {
             if (enc != C.ENCODING_PCM_16BIT) return
+            runCatching { measure(buffer) }
+        }
+        private fun measure(buffer: ByteBuffer) {
             val b = buffer.duplicate().order(ByteOrder.LITTLE_ENDIAN)
             var sum = 0.0; var sumLow = 0.0; var n = 0
             while (b.remaining() >= 2) {
