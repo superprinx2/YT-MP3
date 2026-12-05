@@ -212,6 +212,14 @@ class DjSession(ctx: Context, tracks: List<Track>, val mood: Mood?, private val 
         if (sc >= 2f) pool += t.id else pool -= t.id
     }
 
+    /** El archivo de esta canción ya no existe (se borró o se movió): fuera de la sesión, que no vuelva a salir. */
+    fun drop(id: Long) {
+        if (pool.size <= 1) return
+        pool -= id
+        plan.removeAll { it.first == id }
+        refill()
+    }
+
     /** Llega una canción recién analizada: se suma (o se ajusta) en vivo. */
     fun update(t: Track) {
         if (!byId.containsKey(t.id)) return

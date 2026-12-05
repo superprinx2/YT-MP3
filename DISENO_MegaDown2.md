@@ -219,3 +219,13 @@ DJ desde playlist y desde canción).
 - Modo DJ: lista translúcida "A continuación" (6 próximas, se rellena sola: el DJ nunca termina). Tocar = suena ya con
   mezcla (`djPlayNow`); mantener = suena después de la actual (`djPlayNext`). La que ya estaba lista no se pierde
   (`DjSession.choose(id, keep)`).
+
+## v2.21 (freno total de errores, sin golpe de volumen en el DJ)
+- El freno de errores no contaba los del reproductor "siguiente" (el que precarga la canción del crossfade) y en el DJ
+  cada error disparaba otro rescate que volvía a fallar: el bucle ocupaba el hilo principal y al reabrir la app salía
+  "no responde". Ahora cuenta los errores de los dos reproductores y del DJ, y tras frenar ignora 3 s los que llegan.
+- Informe: cada error anota la causa real y la línea de código; "servicio iniciado" lleva la versión.
+- DJ: la primera canción entra con un fundido de 0,6 s (antes arrancaba de golpe a todo volumen).
+- DJ: una canción cuyo archivo ya no existe sale de la sesión (no vuelve a elegirse).
+- Pruebas: 3 rondas de DJ + saltos + bloquear/desbloquear + cerrar desde recientes y reabrir, y playlists con saltos:
+  0 cierres, 0 "no responde", 0 ERROR_CODE_UNSPECIFIED.

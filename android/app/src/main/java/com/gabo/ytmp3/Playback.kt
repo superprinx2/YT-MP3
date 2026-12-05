@@ -191,7 +191,7 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         prefs = Prefs2(this)
-        BlackBox.log(this, "servicio iniciado")
+        BlackBox.log(this, "servicio iniciado · DownSong ${BuildConfigInfo.version(this)}")
         p1 = build(); p2 = build()
         active = p1
         active.shuffleModeEnabled = prefs.shuffle
@@ -356,6 +356,32 @@ class PlaybackService : MediaSessionService() {
     /** Errores seguidos de reproducción (para no saltar canciones sin fin). Se reinicia tras 15 s sonando bien. */
     private var errStreak = 0
     private var retries = 0
+    /** Recién frenado por errores: los que siguen llegando no disparan más rescates por unos segundos. */
+    @Volatile private var paused = false
+
+    /** Causa real del error, con la línea de código donde ocurrió (para el informe). */
+    private fun causeOf(e: Throwable): String {
+        var c: Throwable? = e.cause ?: return ""
+        var root: Throwable = c!!
+        while (c != null) { root = c; c = c.cause }
+        val at = root.stackTrace.firstOrNull { it.className.startsWith("com.gabo") }
+            ?: root.stackTrace.firstOrNull()
+        return "· ${root.javaClass.simpleName}: ${root.message?.take(90)} @ ${at?.className?.substringAfterLast('.')}.${at?.methodName}:${at?.lineNumber}"
+    }
+
+    /** Sube el volumen de 0 a [target] en ~0,6 s (sin golpe de volumen al empezar). */
+    private fun fadeIn(p: ExoPlayer, target: Float) {
+        p.volume = 0f
+        val start = SystemClock.elapsedRealtime()
+        handler.post(object : Runnable {
+            override fun run() {
+                if (fading) return
+                val k = ((SystemClock.elapsedRealtime() - start) / 600f).coerceIn(0f, 1f)
+                p.volume = target * k * k
+                if (k < 1f) handler.postDelayed(this, 30)
+            }
+        })
+    }
     /** 0 = normal, 1 = sin efectos de audio, 2 = reproductor reconstruido. Vuelve a 0 tras 15 s sonando bien. */
     private var recoverLevel = 0
     /** Si alguna vez los efectos causaron fallos, no se vuelven a poner en esta sesión. */
@@ -679,7 +705,8 @@ class PlaybackService : MediaSessionService() {
         djInternal = true
         active.seekTo(idx, st)
         djInternal = false
-        active.volume = volFor(first); applyBoost(active, first)
+        applyBoost(active, first)
+        fadeIn(active, volFor(first))
         active.prepare(); active.play()
         planNext(false)
         BlackBox.log(this, "DJ iniciado con ${tracks.size} canciones")
@@ -1048,13 +1075,17 @@ class PlaybackService : MediaSessionService() {
         }
         override fun onPlayerError(error: PlaybackException) {
             val t = trackOf(p)
-            BlackBox.log(this@PlaybackService, "error al reproducir «${t?.title?.take(40)}»: ${error.errorCodeName}")
-            if (p !== active && dj == null) return
-            // Freno general: muchos errores en poco tiempo = el sistema le quitó el audio a la app (celular bloqueado,
-            // ahorro de batería). Se pausa en vez de saltar canción tras canción.
             val now = SystemClock.elapsedRealtime()
+            // Freno general (cuenta los errores de LOS DOS reproductores y del DJ): muchos errores en poco tiempo =
+            // algo está roto; se pausa todo en vez de encadenar canción tras canción (eso trababa la app: "no responde").
             errTimes.addLast(now); while (errTimes.isNotEmpty() && now - errTimes.first() > 90_000) errTimes.removeFirst()
+            if (errTimes.size <= 3 || errTimes.size % 10 == 0)
+                BlackBox.log(this@PlaybackService, "error al reproducir «${t?.title?.take(40)}» (${if (p === active) "principal" else "siguiente"}): " +
+                    "${error.errorCodeName} ${causeOf(error)}")
+            if (paused) return
             if (errTimes.size >= 9) {
+                paused = true
+                handler.postDelayed({ paused = false }, 3000)
                 BlackBox.log(this@PlaybackService, "muchos errores seguidos (${error.errorCodeName}): se pausa la música")
                 errTimes.clear(); errStreak = 0; retries = 0; recoverLevel = 0
                 cancelFade(); p1.pause(); p2.pause(); notifyUi()
@@ -1062,6 +1093,7 @@ class PlaybackService : MediaSessionService() {
             }
             // Fallo pasajero (sin salida de audio o el decodificador recuperado por el sistema): la misma canción,
             // desde donde iba. La canción no tiene la culpa: no se salta.
+            if (p !== active && dj == null) return
             if (transient(error) && retries >= 2 && p === active && recoverLevel < 2) {
                 recoverLevel++
                 retries = 0
@@ -1091,6 +1123,9 @@ class PlaybackService : MediaSessionService() {
                 return
             }
             retries = 0
+            // archivo borrado o sin permiso: esa canción sale del DJ para no volver a elegirla
+            if (error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND ||
+                error.errorCode == PlaybackException.ERROR_CODE_IO_NO_PERMISSION) t?.let { dj?.drop(it.id) }
             if (dj != null) {
                 if (p === active) handler.post { djRescue("archivo con error") }
                 else { armed = false; handler.post { planNext(true) } }
