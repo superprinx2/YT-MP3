@@ -255,7 +255,10 @@ class PlaybackService : MediaSessionService() {
     /** Aleatorio que prioriza lo que menos ha sonado y no repite hasta pasar por todas. */
     private fun smartOrder(list: List<Track>, first: Int): ShuffleOrder {
         val rnd = java.util.Random()
-        val idx = list.indices.sortedBy { list[it].playCount + rnd.nextFloat() * 3f }.toMutableList()
+        // el valor de cada canción se calcula UNA vez: sortedBy con un número al azar adentro lo recalculaba en cada
+        // comparación y Java abortaba el orden ("Comparison method violates its general contract") → la app se cerraba
+        val key = FloatArray(list.size) { list[it].playCount + rnd.nextFloat() * 3f }
+        val idx = list.indices.sortedBy { key[it] }.toMutableList()
         if (first in idx) { idx.remove(first); idx.add(0, first) }
         return ShuffleOrder.DefaultShuffleOrder(idx.toIntArray(), rnd.nextLong())
     }
@@ -328,7 +331,7 @@ class PlaybackService : MediaSessionService() {
             val map = Library.dao(this@PlaybackService).tracksByIds(ids).associateBy { it.id }
             val list = ids.mapNotNull { map[it] }
             if (list.isEmpty()) return@launch
-            handler.post {
+            handler.post { runCatching {
                 if (queue.isNotEmpty() || instance == null) return@post
                 queue = list
                 playlistId = prefs.qPlaylist.takeIf { it != Long.MIN_VALUE }
@@ -342,7 +345,11 @@ class PlaybackService : MediaSessionService() {
                 active.volume = volFor(list[idx]); applyBoost(active, list[idx])
                 active.playWhenReady = false
                 notifyUi()
-            }
+            }.onFailure { e ->
+                // si algo falla al recuperar la última cola, la app abre igual (sin esa cola)
+                queue = emptyList(); prefs.qIds = emptyList()
+                BlackBox.log(this@PlaybackService, "no se pudo recuperar la última cola: ${e.javaClass.simpleName}: ${e.message?.take(100)}")
+            } }
         }
     }
 

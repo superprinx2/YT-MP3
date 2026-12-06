@@ -229,3 +229,10 @@ DJ desde playlist y desde canción).
 - DJ: una canción cuyo archivo ya no existe sale de la sesión (no vuelve a elegirse).
 - Pruebas: 3 rondas de DJ + saltos + bloquear/desbloquear + cerrar desde recientes y reabrir, y playlists con saltos:
   0 cierres, 0 "no responde", 0 ERROR_CODE_UNSPECIFIED.
+
+## v2.22 (la app se cerraba al abrir)
+- Causa: al abrir, el servicio recupera la última cola y arma el orden aleatorio con `sortedBy { playCount + random }`.
+  sortedBy recalcula la clave en cada comparación → valores distintos para la misma canción → TimSort lanza
+  "Comparison method violates its general contract!" → la app se cerraba al abrir (según el orden de la cola).
+- Arreglo: la clave de cada canción se calcula una sola vez (FloatArray). Además `restore()` va en runCatching: si algo
+  falla, la app abre igual sin la última cola. Probado: 5 aperturas seguidas sobre los mismos datos que fallaban.
