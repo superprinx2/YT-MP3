@@ -236,3 +236,10 @@ DJ desde playlist y desde canción).
   "Comparison method violates its general contract!" → la app se cerraba al abrir (según el orden de la cola).
 - Arreglo: la clave de cada canción se calcula una sola vez (FloatArray). Además `restore()` va en runCatching: si algo
   falla, la app abre igual sin la última cola. Probado: 5 aperturas seguidas sobre los mismos datos que fallaban.
+
+## v2.23
+- Biblioteca: las playlists se ordenan por la última vez que se escucharon (RecentPlaylists, en preferencias; se marca
+  al reproducir una playlist o empezar el DJ con ella). Las nunca escuchadas quedan debajo, por fecha de creación.
+- DJ: sin el menú de tres puntos (la lista "A continuación" ya está en pantalla). Para salir del DJ basta con reproducir
+  cualquier playlist o canción.
+- "Creatividad de las mezclas": 10 % por defecto (antes 60 %).

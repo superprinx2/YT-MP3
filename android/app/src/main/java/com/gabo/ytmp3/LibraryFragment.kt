@@ -67,21 +67,38 @@ class LibraryFragment : Fragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 val dao = Library.dao(c)
                 dao.playlistRows().combine(dao.trackCount()) { a, b -> a to b }.collect { (pls, count) ->
-                    rows.clear()
-                    if (count > 0 || pls.isNotEmpty()) rows += Row.All(count)
-                    pls.forEach { rows += Row.Pl(it) }
-                    if (pls.isEmpty()) rows += Row.Empty
-                    rows += Row.Footer
-                    adapter.notifyDataSetChanged()
+                    lastPls = pls; lastCount = count
+                    showRows()
                 }
             }
         }
         return root
     }
 
+    private var lastPls: List<PlaylistRow> = emptyList()
+    private var lastCount = 0
+
+    /** Playlists de la última escuchada a la más antigua (las nunca escuchadas, por fecha de creación). */
+    private fun showRows() {
+        val c = context ?: return
+        val pls = lastPls.sortedByDescending { RecentPlaylists.time(c, it.id) }   // orden estable: empates quedan igual
+        rows.clear()
+        if (lastCount > 0 || pls.isNotEmpty()) rows += Row.All(lastCount)
+        pls.forEach { rows += Row.Pl(it) }
+        if (pls.isEmpty()) rows += Row.Empty
+        rows += Row.Footer
+        adapter.notifyDataSetChanged()
+    }
+
     override fun onResume() {
         super.onResume()
         avatar.setImageBitmap(Covers.avatarBitmap(requireContext()))
+        showRows()
+    }
+
+    override fun onHiddenChanged(hidden: Boolean) {
+        super.onHiddenChanged(hidden)
+        if (!hidden) showRows()
     }
 
     private fun openSettings(section: String?) =

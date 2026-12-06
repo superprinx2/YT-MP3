@@ -281,7 +281,7 @@ class DjFragment : Fragment() {
         mid.addView(c.text("MODO DJ", 11f, 0xCCFFFFFF.toInt(), 2).apply { letterSpacing = 0.2f; gravity = Gravity.CENTER })
         mid.addView(c.text(arguments?.getString("name") ?: "Aleatorio total", 15f, Color.WHITE, 2).apply { gravity = Gravity.CENTER })
         top.addView(mid, lp(0, WRAP, 1f))
-        top.addView(c.icon(R.drawable.ic_more_h, 44, Color.WHITE, 9).apply { setOnClickListener { it.haptic(); showQueue() } })
+        top.addView(View(c), lp(c.dp(44), c.dp(44)))   // equilibra la flecha de la izquierda (sin menú de tres puntos)
         col.addView(top, lp(MATCH, WRAP).apply { topMargin = c.dp(6) })
         // "Lo que viene", translúcido sobre el fondo: tocar = suena ya; mantener = suena después
         upBox = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.BOTTOM }

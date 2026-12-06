@@ -44,7 +44,7 @@ class Prefs2(ctx: Context) {
     val saver get() = usage == UsageMode.SAVER
     var lockScreen: Boolean get() = b("lock_own", true); set(v) = setB("lock_own", v)
     var skipSilence: Boolean get() = b("skip_sil", true); set(v) = setB("skip_sil", v)
-    var djFxVolume: Float get() = sp.getFloat("dj_fx", 0.6f); set(v) = sp.edit().putFloat("dj_fx", v).apply()
+    var djFxVolume: Float get() = sp.getFloat("dj_fx", 0.1f); set(v) = sp.edit().putFloat("dj_fx", v).apply()
     var eqOn: Boolean get() = b("eq_on", true); set(v) = setB("eq_on", v)
     var eqPreset: String get() = sp.getString("eq_preset", "Normal") ?: "Normal"; set(v) = sp.edit().putString("eq_preset", v).apply()
     fun eqBands(preset: String): FloatArray? = sp.getString("eq_$preset", null)?.split(',')?.mapNotNull { it.toFloatOrNull() }?.toFloatArray()

@@ -471,6 +471,7 @@ class PlaybackService : MediaSessionService() {
         cancelFade()
         exitDj()
         queue = tracks; playlistId = plId; playlistName = plName; showVideo = video
+        RecentPlaylists.touch(this, plId)
         if (shuffleStart) setShuffle(true)
         val items = tracks.map(::item)
         val idx = if (shuffleStart) (tracks.indices).random() else start.coerceIn(tracks.indices)
@@ -700,6 +701,7 @@ class PlaybackService : MediaSessionService() {
         val first = s.first(start)
         dj = s; djMood = mood
         queue = tracks; playlistId = plId; playlistName = name; showVideo = false
+        RecentPlaylists.touch(this, plId)
         val items = tracks.map(::item)
         val idx = tracks.indexOfFirst { it.id == first.id }.coerceAtLeast(0)
         for (p in listOf(p1, p2)) {

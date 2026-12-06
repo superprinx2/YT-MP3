@@ -95,6 +95,13 @@ data class PlaylistRow(
     val count: Int, val covers: String?, val firstTrackId: Long?,
 )
 
+/** Cuándo se escuchó por última vez cada playlist (para mostrarlas de la más reciente a la más antigua). */
+object RecentPlaylists {
+    private fun sp(ctx: Context) = ctx.applicationContext.getSharedPreferences("playlist_recent", Context.MODE_PRIVATE)
+    fun touch(ctx: Context, id: Long?) { if (id != null && id > 0) sp(ctx).edit().putLong(id.toString(), System.currentTimeMillis()).apply() }
+    fun time(ctx: Context, id: Long): Long = sp(ctx).getLong(id.toString(), 0L)
+}
+
 data class PlaylistSize(val id: Long, val name: String, val audio: Long, val video: Long, val count: Int)
 
 @Dao
